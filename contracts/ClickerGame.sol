@@ -5,10 +5,17 @@ contract ClickerGame {
     mapping(address => uint256) public scores;
     address[] public players;
 
+    // FIX: cap max players untuk mencegah DoS
+    uint256 public constant MAX_PLAYERS = 10_000;
+    // FIX: cap max players returned
+    uint256 public constant MAX_LIMIT = 100;
+
     event Clicked(address indexed user, uint256 newScore);
 
     function click() external {
         if (scores[msg.sender] == 0) {
+            // FIX: enforce player cap
+            require(players.length < MAX_PLAYERS, "Player cap reached");
             players.push(msg.sender);
         }
         scores[msg.sender]++;
@@ -19,34 +26,40 @@ contract ClickerGame {
         return scores[user];
     }
 
+    // FIX: cap limit untuk mencegah OOG, partial selection sort O(n*limit)
     function getTopPlayers(uint256 limit)
         external
         view
         returns (address[] memory topAddrs, uint256[] memory topScores)
     {
-        uint256 len = players.length < limit ? players.length : limit;
+        // FIX: hard cap limit
+        if (limit > MAX_LIMIT) limit = MAX_LIMIT;
+
+        uint256 pLen = players.length;
+        uint256 len = pLen < limit ? pLen : limit;
+
         topAddrs = new address[](len);
         topScores = new uint256[](len);
 
-        address[] memory tmpAddr = new address[](players.length);
-        uint256[] memory tmpScore = new uint256[](players.length);
-        for (uint256 i = 0; i < players.length; i++) {
-            tmpAddr[i] = players[i];
-            tmpScore[i] = scores[players[i]];
-        }
-
-        for (uint256 i = 0; i < players.length; i++) {
-            for (uint256 j = i + 1; j < players.length; j++) {
-                if (tmpScore[j] > tmpScore[i]) {
-                    (tmpScore[i], tmpScore[j]) = (tmpScore[j], tmpScore[i]);
-                    (tmpAddr[i], tmpAddr[j]) = (tmpAddr[j], tmpAddr[i]);
-                }
-            }
-        }
+        // FIX: partial selection sort (O(n*limit)) bukan O(n²) full bubble sort
+        bool[] memory used = new bool[](pLen);
 
         for (uint256 i = 0; i < len; i++) {
-            topAddrs[i] = tmpAddr[i];
-            topScores[i] = tmpScore[i];
+            uint256 maxScore;
+            uint256 maxIdx;
+            for (uint256 j = 0; j < pLen; j++) {
+                if (!used[j] && scores[players[j]] >= maxScore) {
+                    maxScore = scores[players[j]];
+                    maxIdx = j;
+                }
+            }
+            topAddrs[i] = players[maxIdx];
+            topScores[i] = maxScore;
+            used[maxIdx] = true;
         }
+    }
+
+    function getTotalPlayers() external view returns (uint256) {
+        return players.length;
     }
 }
