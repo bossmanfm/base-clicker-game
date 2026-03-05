@@ -2,7 +2,7 @@
 import { type Address } from 'viem'
 
 // Replace with your deployed contract address on Base
-export const CONTRACT_ADDRESS: Address = '0x0000000000000000000000000000000000000000'
+export const CONTRACT_ADDRESS: Address = '0x1e0344A3Da901596F8f36A509E005d4BE6f9d3BD'
 
 export const CONTRACT_ABI = [
   {
